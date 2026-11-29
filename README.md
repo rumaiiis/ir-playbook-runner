@@ -268,6 +268,12 @@ pytest --cov=ir_runner --cov-report=term-missing
 - [ ] Webhook trigger mode (listen for incoming alerts)
 - [ ] STIX 2.1 indicator export from IOC actions
 
+## See Also
+
+- [evtx-triage](https://github.com/rumaiiis/evtx-triage) -- DFIR triage tool for Windows event log analysis
+- [sentinel-coverage-dashboard](https://github.com/rumaiiis/sentinel-coverage-dashboard) -- MITRE ATT&CK coverage mapping for Sentinel
+- [soc-metrics-tracker](https://github.com/rumaiiis/soc-metrics-tracker) -- SOC performance metrics (MTTD, MTTR, FP rate) with HTML dashboards
+
 ## Author
 
 **Rumais PP** -- Cyber Threat Detection Engineer -- [rumaiiis.github.io](https://rumaiiis.github.io) -- [LinkedIn](https://www.linkedin.com/in/rumais-pp)
