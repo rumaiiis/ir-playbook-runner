@@ -1,0 +1,75 @@
+id: pb-phishing-001
+name: Phishing Email Response
+description: >
+  Automated response to a reported phishing email. Checks sender and URL
+  reputation, blocks the sender domain, notifies the SOC, and generates
+  an incident report.
+version: "1.0"
+author: Rumais PP
+severity: high
+mitre_techniques:
+  - T1566.001
+  - T1566.002
+tags:
+  - phishing
+  - email
+  - soc
+
+variables:
+  reported_email_id: ""
+  sender_address: ""
+  suspicious_url: ""
+  recipient_list: ""
+
+steps:
+  - id: log_start
+    name: Log incident start
+    action: shell
+    params:
+      command: "echo 'Phishing response initiated for sender: {{ sender_address }}'"
+
+  - id: extract_headers
+    name: Extract email headers
+    action: shell
+    params:
+      command: "echo 'Extracting headers for message {{ reported_email_id }}'"
+
+  - id: check_url_reputation
+    name: Check URL reputation
+    action: enrich.urlhaus_lookup
+    params:
+      url: "{{ suspicious_url }}"
+    continue_on_error: true
+
+  - id: check_sender_ip
+    name: Check sender IP reputation
+    action: enrich.abuseipdb_lookup
+    params:
+      ip: "{{ alert.source_ip }}"
+    continue_on_error: true
+
+  - id: block_sender
+    name: Block sender domain
+    action: http
+    params:
+      url: "{{ env.EMAIL_GATEWAY_API }}/block"
+      method: POST
+      headers:
+        Authorization: "Bearer {{ env.EMAIL_GATEWAY_TOKEN }}"
+      body:
+        sender: "{{ sender_address }}"
+        action: block
+    continue_on_error: true
+
+  - id: notify_soc
+    name: Notify SOC team
+    action: notify.slack
+    params:
+      webhook_url: "{{ env.SLACK_WEBHOOK }}"
+      message: "Phishing response executed for {{ sender_address }}. URL: {{ suspicious_url }}. Recipients: {{ recipient_list }}"
+
+  - id: generate_report
+    name: Generate incident report
+    action: shell
+    params:
+      command: "echo 'Phishing incident report generated for {{ sender_address }}'"

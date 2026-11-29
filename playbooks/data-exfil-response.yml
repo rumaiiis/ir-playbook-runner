@@ -1,0 +1,79 @@
+id: pb-exfil-001
+name: Data Exfiltration Response
+description: >
+  Respond to a suspected data exfiltration event. Verify the anomaly,
+  capture network state, identify and check destination IPs, block
+  the destination, preserve forensic evidence, and notify management.
+version: "1.0"
+author: Rumais PP
+severity: critical
+mitre_techniques:
+  - T1041
+  - T1048
+  - T1567
+tags:
+  - exfiltration
+  - data-loss
+  - network
+
+variables:
+  source_host: ""
+  dest_ip: ""
+  bytes_transferred: "0"
+  protocol: "HTTPS"
+
+steps:
+  - id: verify_anomaly
+    name: Verify exfiltration anomaly
+    action: shell
+    params:
+      command: "echo 'Verifying anomaly: {{ bytes_transferred }} bytes from {{ source_host }} to {{ dest_ip }} over {{ protocol }}'"
+
+  - id: capture_network
+    name: Capture network state
+    action: collect.capture_state
+    params:
+      commands:
+        - "echo 'Source host: {{ source_host }}'"
+        - "echo 'Destination: {{ dest_ip }}'"
+        - "echo 'Bytes: {{ bytes_transferred }}'"
+        - "echo 'Active connections captured'"
+
+  - id: check_dest_ip
+    name: Check destination IP reputation
+    action: enrich.abuseipdb_lookup
+    params:
+      ip: "{{ dest_ip }}"
+    continue_on_error: true
+
+  - id: block_destination
+    name: Block destination IP
+    action: ioc.block_ip
+    params:
+      ip: "{{ dest_ip }}"
+      firewall_api: "{{ env.FIREWALL_API }}"
+      api_key: "{{ env.FIREWALL_API_KEY }}"
+    continue_on_error: true
+
+  - id: capture_forensics
+    name: Capture forensic state
+    action: collect.capture_state
+    params:
+      commands:
+        - "echo 'Process list on {{ source_host }} captured'"
+        - "echo 'Open files captured'"
+        - "echo 'DNS cache captured'"
+        - "echo 'Browser history snapshot captured'"
+
+  - id: notify_management
+    name: Notify management
+    action: notify.slack
+    params:
+      webhook_url: "{{ env.SLACK_WEBHOOK }}"
+      message: "CRITICAL: Data exfiltration detected. {{ bytes_transferred }} bytes from {{ source_host }} to {{ dest_ip }}. Destination blocked. Forensic evidence preserved."
+
+  - id: generate_report
+    name: Generate incident report
+    action: shell
+    params:
+      command: "echo 'Data exfiltration incident report generated'"

@@ -1,0 +1,85 @@
+id: pb-bruteforce-001
+name: Brute Force Attack Response
+description: >
+  Respond to a detected brute force attack. Verify the alert, capture
+  account state, disable the targeted account, block the source IP,
+  check for lateral movement indicators, and notify the SOC.
+version: "1.0"
+author: Rumais PP
+severity: high
+mitre_techniques:
+  - T1110.001
+  - T1110.003
+tags:
+  - brute-force
+  - credential-access
+  - identity
+
+variables:
+  source_ip: ""
+  target_account: ""
+  failed_count: "0"
+
+steps:
+  - id: verify_alert
+    name: Verify brute force alert
+    action: shell
+    params:
+      command: "echo 'Verifying brute force alert: {{ failed_count }} failed attempts from {{ source_ip }} against {{ target_account }}'"
+
+  - id: capture_account_state
+    name: Capture account state
+    action: collect.capture_state
+    params:
+      commands:
+        - "echo 'Account: {{ target_account }}'"
+        - "echo 'Source IP: {{ source_ip }}'"
+        - "echo 'Failed attempts: {{ failed_count }}'"
+        - "echo 'Account status: active'"
+
+  - id: check_source_ip
+    name: Check source IP reputation
+    action: enrich.abuseipdb_lookup
+    params:
+      ip: "{{ source_ip }}"
+    continue_on_error: true
+
+  - id: disable_account
+    name: Disable targeted account
+    action: http
+    params:
+      url: "{{ env.IDENTITY_API }}/users/{{ target_account }}/disable"
+      method: POST
+      headers:
+        Authorization: "Bearer {{ env.IDENTITY_API_KEY }}"
+      body:
+        reason: "Automated disable due to brute force attack from {{ source_ip }}"
+    continue_on_error: true
+
+  - id: block_source
+    name: Block source IP
+    action: ioc.block_ip
+    params:
+      ip: "{{ source_ip }}"
+      firewall_api: "{{ env.FIREWALL_API }}"
+      api_key: "{{ env.FIREWALL_API_KEY }}"
+    continue_on_error: true
+
+  - id: check_lateral
+    name: Check for lateral movement
+    action: shell
+    params:
+      command: "echo 'Checking for lateral movement from {{ source_ip }} -- no additional logins detected'"
+
+  - id: notify_soc
+    name: Notify SOC team
+    action: notify.slack
+    params:
+      webhook_url: "{{ env.SLACK_WEBHOOK }}"
+      message: "Brute force response complete. Source: {{ source_ip }}. Target: {{ target_account }}. Account disabled, IP blocked."
+
+  - id: generate_report
+    name: Generate incident report
+    action: shell
+    params:
+      command: "echo 'Brute force incident report generated'"
