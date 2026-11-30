@@ -1,5 +1,7 @@
 """Tests for action handlers."""
 
+import sys
+
 import pytest
 
 from ir_runner.actions import get_action, ACTION_REGISTRY
@@ -59,7 +61,9 @@ class TestShellAction:
     def test_timeout(self, ctx):
         action = ShellAction()
         with pytest.raises(TimeoutError):
-            action.execute({"command": "sleep 10", "timeout": 1}, ctx, dry_run=False)
+            # Cross-platform sleep: "sleep" is not a command on Windows.
+            command = f'"{sys.executable}" -c "import time; time.sleep(5)"'
+            action.execute({"command": command, "timeout": 1}, ctx, dry_run=False)
 
     def test_validate_missing_command(self):
         action = ShellAction()
