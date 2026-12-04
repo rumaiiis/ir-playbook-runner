@@ -70,6 +70,14 @@ ir-runner list playbooks/data-exfil-response.yml
 
 Generates an HTML run report in `./output/` showing each step's status, timing, and output.
 
+
+## Docker
+
+```bash
+docker build -t rumaiiis/ir-playbook-runner .
+docker run --rm rumaiiis/ir-playbook-runner --help
+```
+
 ## Sample output
 
 ```text
