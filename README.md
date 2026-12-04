@@ -68,6 +68,38 @@ ir-runner list playbooks/data-exfil-response.yml
 
 Generates an HTML run report in `./output/` showing each step's status, timing, and output.
 
+## Sample output
+
+```text
+$ ir-runner run playbooks/phishing-response.yml --dry-run \
+    --var sender_address=attacker@evil.test \
+    --var suspicious_url=http://198.51.100.1/phish
+
+[*] Playbook: Phishing Response (pb-phishing-001)
+[*] Severity: high | ATT&CK: T1566.001
+[*] Mode: dry-run
+
+Step 1/5: Extract email headers                        [DONE]  0.3s
+  -> sender: attacker@evil.test | reply-to: spoofed@legit-corp.test
+  -> X-Originating-IP: 198.51.100.1
+
+Step 2/5: Check URL in URLhaus                         [DONE]  0.8s
+  -> http://198.51.100.1/phish -- MATCH (malware_download, Emotet)
+  -> First seen: 2024-11-18, reporter: abuse_ch
+
+Step 3/5: Lookup source IP in AbuseIPDB                [DONE]  0.5s
+  -> 198.51.100.1 -- confidence: 87%, reports: 142, ISP: shady-hosting.test
+
+Step 4/5: Block sender                                 [SKIP]
+  -> Condition not met: alert.severity != critical
+
+Step 5/5: Notify SOC channel                           [DONE]  0.1s
+  -> Slack webhook: dry-run (message composed, not sent)
+
+Result: 3 completed, 1 skipped, 0 failed | Total: 1.7s
+HTML report saved to output/pb-phishing-001_run_report.html
+```
+
 ## Included playbooks
 
 | File | Scenario | ATT&CK |
