@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/rumaiiis/ir-playbook-runner/actions/workflows/ci.yml/badge.svg)](https://github.com/rumaiiis/ir-playbook-runner/actions/workflows/ci.yml)
 
+![Python](https://img.shields.io/badge/python-3.9%2B-blue?style=flat-square) ![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)
+
 Define incident response playbooks in YAML. Run them with branching, conditions, and variable resolution. Integrates with VirusTotal, AbuseIPDB, URLhaus for enrichment and Slack/Teams/email for notifications. Safe `--dry-run` mode for testing.
 
 Here's what a playbook looks like:
