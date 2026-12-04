@@ -23,10 +23,13 @@ def main(argv: list[str] | None = None) -> None:
         epilog=(
             "examples:\n"
             "  ir-runner run playbooks/phishing.yml --dry-run\n"
-            "  ir-runner run playbooks/malware.yml --var ip=198.51.100.1\n"
+            "  ir-runner run playbooks/malware.yml --var host_name=ws-pc-042\n"
             "  ir-runner run playbooks/brute-force.yml --alert-json '{\"src\": \"10.0.0.5\"}'\n"
+            "  ir-runner run playbooks/data-exfil.yml --dry-run --var ip=198.51.100.1\n"
+            "  ir-runner run playbooks/phishing.yml -o ./reports -v\n"
             "  ir-runner validate playbooks/phishing.yml\n"
-            "  ir-runner list playbooks/phishing.yml\n"
+            "  ir-runner validate playbooks/malware.yml\n"
+            "  ir-runner list playbooks/brute-force.yml\n"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
