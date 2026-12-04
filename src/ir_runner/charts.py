@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+import html as _html
 import math
+
+
+def _esc(text: str) -> str:
+    return _html.escape(str(text))
 
 
 def gantt_timeline_svg(
@@ -40,7 +45,7 @@ def gantt_timeline_svg(
     for name, action, dur, status in steps:
         bar_w = max((dur / max_dur) * chart_w, 4)
         color = status_colors.get(status.lower(), "#888")
-        display_name = name[:22] + ".." if len(name) > 22 else name
+        display_name = _esc(name[:22] + ".." if len(name) > 22 else name)
 
         lines.append(
             f'<text x="{label_w - 8}" y="{y + bar_height / 2 + 4}" '
@@ -49,7 +54,7 @@ def gantt_timeline_svg(
         lines.append(
             f'<rect x="{label_w}" y="{y}" width="{bar_w:.1f}" height="{bar_height}" '
             f'rx="3" fill="{color}" opacity="0.8">'
-            f"<title>{name} ({action}): {dur}ms - {status}</title></rect>"
+            f"<title>{_esc(name)} ({_esc(action)}): {dur}ms - {_esc(status)}</title></rect>"
         )
         lines.append(
             f'<text x="{label_w + bar_w + 6}" y="{y + bar_height / 2 + 4}" '
@@ -102,7 +107,7 @@ def step_status_grid_svg(
         rects.append(
             f'<rect x="{x}" y="{y}" width="{cell_size}" height="{cell_size}" '
             f'rx="3" fill="{color}" opacity="0.85">'
-            f"<title>#{i + 1} {name}: {status}</title></rect>"
+            f"<title>#{i + 1} {_esc(name)}: {_esc(status)}</title></rect>"
         )
 
     # legend
