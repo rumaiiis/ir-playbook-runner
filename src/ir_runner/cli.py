@@ -7,6 +7,12 @@ import json
 import logging
 import sys
 
+from ir_runner.dependency_resolver import (
+    build_chain,
+    print_execution_plan,
+    resolve_dependencies,
+)
+from ir_runner.effectiveness import print_effectiveness, score_effectiveness
 from ir_runner.engine import PlaybookEngine
 from ir_runner.evidence import EvidenceTracker
 from ir_runner.loader import load_playbook
@@ -54,6 +60,19 @@ def main(argv: list[str] | None = None) -> None:
     list_parser = sub.add_parser("list", help="List steps in a playbook")
     list_parser.add_argument("playbook", help="Path to playbook YAML file")
 
+    # --- deps ---
+    deps_parser = sub.add_parser("deps", help="Resolve playbook dependency order")
+    deps_parser.add_argument("playbooks", nargs="+", help="Paths to playbook YAML files")
+    deps_parser.add_argument("--dep", action="append", default=[],
+                             help="Dependency (child=parent), repeatable")
+
+    # --- score ---
+    score_parser = sub.add_parser("score", help="Score playbook effectiveness")
+    score_parser.add_argument("playbook", help="Path to playbook YAML file")
+    score_parser.add_argument("--dry-run", action="store_true", help="Run dry to score with results")
+    score_parser.add_argument("--var", action="append", default=[], help="Set variable (key=value)")
+    score_parser.add_argument("-v", "--verbose", action="store_true")
+
     # --- pir (post-incident review) ---
     pir_parser = sub.add_parser("pir", help="Generate post-incident review from a run report")
     pir_parser.add_argument("playbook", help="Path to playbook YAML file")
@@ -71,14 +90,18 @@ def main(argv: list[str] | None = None) -> None:
         format="%(message)s",
     )
 
-    if args.command == "run":
-        _cmd_run(args)
-    elif args.command == "validate":
-        _cmd_validate(args)
-    elif args.command == "list":
-        _cmd_list(args)
-    elif args.command == "pir":
-        _cmd_pir(args)
+    commands = {
+        "run": _cmd_run,
+        "validate": _cmd_validate,
+        "list": _cmd_list,
+        "pir": _cmd_pir,
+        "deps": _cmd_deps,
+        "score": _cmd_score,
+    }
+
+    handler = commands.get(args.command)
+    if handler:
+        handler(args)
     else:
         parser.print_help()
 
@@ -206,6 +229,46 @@ def _cmd_pir(args: argparse.Namespace) -> None:
     output_path = _P(args.output) / f"pir-{result.run_id}{ext}"
     write_pir(result, output_path, fmt=args.format)
     logger.info(f"Post-incident review: {output_path}")
+
+
+def _cmd_deps(args: argparse.Namespace) -> None:
+    """Resolve playbook execution order."""
+    playbooks = [load_playbook(p) for p in args.playbooks]
+
+    deps: dict[str, list[str]] = {}
+    for dep_str in args.dep:
+        if "=" in dep_str:
+            child, parent = dep_str.split("=", 1)
+            deps.setdefault(child.strip(), []).append(parent.strip())
+
+    plan = resolve_dependencies(playbooks, deps)
+    print_execution_plan(plan)
+
+
+def _cmd_score(args: argparse.Namespace) -> None:
+    """Score playbook effectiveness."""
+    playbook = load_playbook(args.playbook)
+
+    errors = validate_playbook(playbook)
+    if errors:
+        logger.error("Playbook validation failed:")
+        for err in errors:
+            logger.error(f"  - {err}")
+        sys.exit(1)
+
+    result = None
+    if args.dry_run:
+        variables = {}
+        for var_str in args.var:
+            if "=" in var_str:
+                key, value = var_str.split("=", 1)
+                variables[key.strip()] = value.strip()
+
+        engine = PlaybookEngine(dry_run=True, verbose=args.verbose)
+        result = engine.run(playbook, variables=variables)
+
+    score = score_effectiveness(playbook, result)
+    print_effectiveness(score)
 
 
 if __name__ == "__main__":
