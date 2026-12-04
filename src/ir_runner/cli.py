@@ -8,7 +8,9 @@ import logging
 import sys
 
 from ir_runner.engine import PlaybookEngine
+from ir_runner.evidence import EvidenceTracker
 from ir_runner.loader import load_playbook
+from ir_runner.post_incident import write_pir
 from ir_runner.reporter import write_report
 from ir_runner.validators import validate_playbook
 
@@ -52,6 +54,16 @@ def main(argv: list[str] | None = None) -> None:
     list_parser = sub.add_parser("list", help="List steps in a playbook")
     list_parser.add_argument("playbook", help="Path to playbook YAML file")
 
+    # --- pir (post-incident review) ---
+    pir_parser = sub.add_parser("pir", help="Generate post-incident review from a run report")
+    pir_parser.add_argument("playbook", help="Path to playbook YAML file")
+    pir_parser.add_argument("--format", "-f", choices=["text", "html"], default="text",
+                            help="Output format (default: text)")
+    pir_parser.add_argument("-o", "--output", default="./output", help="Output directory")
+    pir_parser.add_argument("--var", action="append", default=[], help="Set variable (key=value)")
+    pir_parser.add_argument("--dry-run", action="store_true", help="Simulate execution for PIR")
+    pir_parser.add_argument("-v", "--verbose", action="store_true")
+
     args = parser.parse_args(argv)
 
     logging.basicConfig(
@@ -65,6 +77,8 @@ def main(argv: list[str] | None = None) -> None:
         _cmd_validate(args)
     elif args.command == "list":
         _cmd_list(args)
+    elif args.command == "pir":
+        _cmd_pir(args)
     else:
         parser.print_help()
 
@@ -114,6 +128,23 @@ def _cmd_run(args: argparse.Namespace) -> None:
     report_path = write_report(result, args.output)
     logger.info(f"  Report: {report_path}")
 
+    tracker = EvidenceTracker()
+    for sr in result.step_results:
+        if sr.status in ("success", "dry_run") and sr.output:
+            tracker.collect(
+                source_step=sr.step_id,
+                description=f"Output from {sr.step_name}",
+                evidence_type="log",
+                content=sr.output,
+            )
+
+    if tracker.items:
+        from pathlib import Path as _P
+        evidence_path = _P(args.output) / f"evidence-{result.run_id}.json"
+        tracker.export_json(evidence_path)
+        logger.info(f"  Evidence: {evidence_path} ({len(tracker.items)} items)")
+        logger.info(tracker.summary_text())
+
 
 def _cmd_validate(args: argparse.Namespace) -> None:
     """Validate a playbook file."""
@@ -148,6 +179,33 @@ def _cmd_list(args: argparse.Namespace) -> None:
             flags.append("continue-on-error")
         flag_str = f" [{', '.join(flags)}]" if flags else ""
         logger.info(f"  {i}. [{step.id}] {step.name} -> {step.action}{flag_str}")
+
+
+def _cmd_pir(args: argparse.Namespace) -> None:
+    """Generate a post-incident review template."""
+    from pathlib import Path as _P
+
+    playbook = load_playbook(args.playbook)
+    errors = validate_playbook(playbook)
+    if errors:
+        logger.error("Playbook validation failed:")
+        for err in errors:
+            logger.error(f"  - {err}")
+        sys.exit(1)
+
+    variables = {}
+    for var_str in args.var:
+        if "=" in var_str:
+            key, value = var_str.split("=", 1)
+            variables[key.strip()] = value.strip()
+
+    engine = PlaybookEngine(dry_run=args.dry_run, verbose=args.verbose)
+    result = engine.run(playbook, variables=variables)
+
+    ext = ".html" if args.format == "html" else ".txt"
+    output_path = _P(args.output) / f"pir-{result.run_id}{ext}"
+    write_pir(result, output_path, fmt=args.format)
+    logger.info(f"Post-incident review: {output_path}")
 
 
 if __name__ == "__main__":
