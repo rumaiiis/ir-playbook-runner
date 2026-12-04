@@ -20,6 +20,15 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="ir-runner",
         description="Lightweight SOAR for incident response with YAML playbooks",
+        epilog=(
+            "examples:\n"
+            "  ir-runner run playbooks/phishing.yml --dry-run\n"
+            "  ir-runner run playbooks/malware.yml --var ip=198.51.100.1\n"
+            "  ir-runner run playbooks/brute-force.yml --alert-json '{\"src\": \"10.0.0.5\"}'\n"
+            "  ir-runner validate playbooks/phishing.yml\n"
+            "  ir-runner list playbooks/phishing.yml\n"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     sub = parser.add_subparsers(dest="command")
 
