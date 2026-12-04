@@ -1,0 +1,44 @@
+$ ir-runner run playbooks/phishing-response.yml --dry-run --var reporter=analyst-04 --var email_id=MSG-2026-4418
+
+IR Playbook Runner
+==================
+Playbook:  Phishing Incident Response
+Mode:      DRY RUN (no actions executed)
+Variables: reporter=analyst-04, email_id=MSG-2026-4418
+
+[step 1/7] extract_headers
+  Action: shell
+  Command: phish-analyzer ./evidence/MSG-2026-4418.eml --headers-only
+  Status: SKIPPED (dry-run)
+
+[step 2/7] check_spf_dkim
+  Action: shell
+  Command: phish-analyzer ./evidence/MSG-2026-4418.eml --auth-check
+  Status: SKIPPED (dry-run)
+
+[step 3/7] extract_urls
+  Action: shell
+  Command: phish-analyzer ./evidence/MSG-2026-4418.eml --urls
+  Status: SKIPPED (dry-run)
+
+[step 4/7] enrich_iocs
+  Action: enrich.vt
+  Condition: urls_found == true
+  Status: SKIPPED (dry-run, condition not evaluated)
+
+[step 5/7] block_sender
+  Action: ioc.block_ip
+  Condition: risk_score > 70
+  Status: SKIPPED (dry-run, condition not evaluated)
+
+[step 6/7] notify_soc
+  Action: notify.slack
+  Channel: #soc-alerts
+  Status: SKIPPED (dry-run)
+
+[step 7/7] generate_report
+  Action: collect.capture_state
+  Status: SKIPPED (dry-run)
+
+Dry run complete. 7 steps, 0 executed, 0 failed.
+Report written to: ./output/run-report-2026-12-04T14-30-00.html
