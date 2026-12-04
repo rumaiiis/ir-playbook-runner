@@ -3,15 +3,38 @@
 from __future__ import annotations
 
 import html
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from ir_runner.charts import (
+    action_type_pie_svg,
+    gantt_timeline_svg,
+    step_status_grid_svg,
+)
 from ir_runner.models import RunResult, StepResult
 
 
 def generate_html_report(result: RunResult) -> str:
     """Generate a dark-themed HTML report for a playbook run."""
     steps_html = "\n".join(_render_step_row(sr) for sr in result.step_results)
+
+    # Build chart data
+    gantt_data = [
+        (sr.step_name, sr.action, sr.duration_ms, sr.status)
+        for sr in result.step_results
+    ]
+    gantt_svg = gantt_timeline_svg(gantt_data)
+
+    grid_data = [(sr.step_name, sr.status) for sr in result.step_results]
+    grid_svg = step_status_grid_svg(grid_data)
+
+    action_counts = Counter(
+        sr.action.split(".")[0] if "." in sr.action else sr.action
+        for sr in result.step_results
+    )
+    pie_data = sorted(action_counts.items(), key=lambda x: -x[1])
+    pie_svg = action_type_pie_svg(pie_data)
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -86,6 +109,21 @@ tr:hover {{ background: var(--surface); }}
     <div class="card">
         <div class="value">{result.duration_ms}ms</div>
         <div class="label">Total Duration</div>
+    </div>
+</div>
+
+<div style="display:flex;gap:16px;flex-wrap:wrap;margin:20px 0">
+    <div style="flex:1;min-width:400px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:16px">
+        <div style="color:var(--muted);font-size:0.8rem;text-transform:uppercase;margin-bottom:8px">Execution Timeline</div>
+        {gantt_svg}
+    </div>
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:16px">
+        <div style="color:var(--muted);font-size:0.8rem;text-transform:uppercase;margin-bottom:8px">Step Status</div>
+        {grid_svg}
+        <div style="margin-top:12px">
+            <div style="color:var(--muted);font-size:0.8rem;text-transform:uppercase;margin-bottom:8px">Action Types</div>
+            {pie_svg}
+        </div>
     </div>
 </div>
 
