@@ -73,6 +73,15 @@ def main(argv: list[str] | None = None) -> None:
     score_parser.add_argument("--var", action="append", default=[], help="Set variable (key=value)")
     score_parser.add_argument("-v", "--verbose", action="store_true")
 
+    # --- webhook ---
+    wh_parser = sub.add_parser("webhook", help="Start webhook receiver for auto-triggering playbooks")
+    wh_parser.add_argument("--port", type=int, default=9090, help="Port to listen on (default: 9090)")
+    wh_parser.add_argument("--host", default="0.0.0.0", help="Host to bind to (default: 0.0.0.0)")
+    wh_parser.add_argument("--playbook-map", required=True, help="YAML file mapping alert types to playbooks")
+    wh_parser.add_argument("--playbook-dir", default="playbooks", help="Directory containing playbook files")
+    wh_parser.add_argument("--dry-run", action="store_true", help="Log matches without executing playbooks")
+    wh_parser.add_argument("-v", "--verbose", action="store_true")
+
     # --- pir (post-incident review) ---
     pir_parser = sub.add_parser("pir", help="Generate post-incident review from a run report")
     pir_parser.add_argument("playbook", help="Path to playbook YAML file")
@@ -97,6 +106,7 @@ def main(argv: list[str] | None = None) -> None:
         "pir": _cmd_pir,
         "deps": _cmd_deps,
         "score": _cmd_score,
+        "webhook": _cmd_webhook,
     }
 
     handler = commands.get(args.command)
@@ -269,6 +279,32 @@ def _cmd_score(args: argparse.Namespace) -> None:
 
     score = score_effectiveness(playbook, result)
     print_effectiveness(score)
+
+
+def _cmd_webhook(args: argparse.Namespace) -> None:
+    """Start the webhook receiver."""
+    from ir_runner.webhook import load_webhook_map, create_webhook_app
+
+    mappings = load_webhook_map(args.playbook_map)
+    logger.info(f"Loaded {len(mappings)} webhook mappings from {args.playbook_map}")
+    for m in mappings:
+        status = "enabled" if m.enabled else "disabled"
+        logger.info(f"  {m.alert_type} -> {m.playbook} [{status}]")
+
+    app = create_webhook_app(
+        mappings=mappings,
+        playbook_dir=args.playbook_dir,
+        dry_run=args.dry_run,
+    )
+
+    mode = "DRY RUN" if args.dry_run else "LIVE"
+    logger.info(f"\nWebhook receiver starting [{mode}]")
+    logger.info(f"  POST http://{args.host}:{args.port}/webhook")
+    logger.info(f"  GET  http://{args.host}:{args.port}/health")
+    logger.info(f"  GET  http://{args.host}:{args.port}/mappings")
+    logger.info(f"  GET  http://{args.host}:{args.port}/events")
+
+    app.run(host=args.host, port=args.port, debug=False)
 
 
 if __name__ == "__main__":

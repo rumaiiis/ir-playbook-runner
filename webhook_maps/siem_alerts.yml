@@ -1,0 +1,38 @@
+description: "SIEM alert webhook mappings for automated playbook triggering"
+mappings:
+  - alert_type: "malware_detected"
+    playbook: "malware-containment.yml"
+    description: "Trigger malware containment when EDR detects malware"
+    enabled: true
+    variables:
+      host_name: "source.hostname"
+      src_ip: "source.ip"
+      malware_name: "alert.name"
+
+  - alert_type: "phishing_reported"
+    playbook: "phishing-response.yml"
+    description: "Trigger phishing response when user reports phishing email"
+    enabled: true
+    variables:
+      reporter_email: "reporter.email"
+      subject: "email.subject"
+      sender: "email.from"
+
+  - alert_type: "brute_force"
+    playbook: "brute-force-response.yml"
+    description: "Trigger brute force response on multiple failed authentication attempts"
+    enabled: true
+    variables:
+      src_ip: "source.ip"
+      target_account: "target.account"
+      attempt_count: "alert.count"
+
+  - alert_type: "data_exfiltration"
+    playbook: "data-exfil-response.yml"
+    description: "Trigger data exfiltration response on DLP alert"
+    enabled: true
+    variables:
+      src_ip: "source.ip"
+      host_name: "source.hostname"
+      destination: "destination.ip"
+      bytes_transferred: "alert.bytes"

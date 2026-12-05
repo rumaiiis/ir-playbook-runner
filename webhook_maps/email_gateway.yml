@@ -1,0 +1,20 @@
+description: "Email gateway webhook mappings"
+mappings:
+  - alert_type: "phishing_reported"
+    playbook: "phishing-response.yml"
+    description: "Auto-trigger phishing investigation from email gateway alerts"
+    enabled: true
+    variables:
+      reporter_email: "report.user"
+      subject: "message.subject"
+      sender: "message.sender"
+      message_id: "message.id"
+
+  - alert_type: "malicious_attachment"
+    playbook: "malware-containment.yml"
+    description: "Respond to malicious attachment detection by email gateway"
+    enabled: true
+    variables:
+      sender: "message.sender"
+      attachment_name: "attachment.filename"
+      attachment_hash: "attachment.sha256"

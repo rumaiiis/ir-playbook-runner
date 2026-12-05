@@ -1,0 +1,28 @@
+description: "EDR alert webhook mappings"
+mappings:
+  - alert_type: "malware_detected"
+    playbook: "malware-containment.yml"
+    description: "Auto-trigger containment on malware detection"
+    enabled: true
+    variables:
+      host_name: "device.hostname"
+      src_ip: "device.ip"
+      malware_name: "detection.name"
+      severity: "detection.severity"
+
+  - alert_type: "suspicious_process"
+    playbook: "malware-containment.yml"
+    description: "Investigate suspicious process execution"
+    enabled: true
+    variables:
+      host_name: "device.hostname"
+      process_name: "process.name"
+      parent_process: "process.parent"
+
+  - alert_type: "credential_theft"
+    playbook: "brute-force-response.yml"
+    description: "Respond to credential theft detection"
+    enabled: true
+    variables:
+      host_name: "device.hostname"
+      target_account: "credential.account"
